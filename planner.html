@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Daily Planner + Journal</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; }
+    .planner-container { margin: 20px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+    label { font-size:14px; }
+    input[type="number"], input[type="text"] { padding:6px 8px; min-width: 260px; }
+    button {
+      padding:10px 20px; background:#4CAF50; color:#fff; border:none; cursor:pointer;
+      border-radius:6px;
+    }
+    button:hover { background:#45a049; }
+    small { color:#666; }
+    .section-title { font-weight: bold; margin-top: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="planner-container">
+  <h1>daily planner + journal</h1>
+
+  <div class="row">
+    <label for="year">year:&nbsp;</label>
+    <input type="number" id="year" placeholder="1900-2100"/>
+  </div>
+
+  <!-- Daily prompts -->
+  <div class="row" style="margin-top:14px">
+    <div style="display:flex; flex-direction:column; gap:6px">
+      <label class="section-title">Daily journal prompts (used for every day; 2 per page × 3 pages):</label>
+      <input id="p1" type="text" placeholder="Prompt goes here" />
+      <input id="p2" type="text" placeholder="Prompt goes here" />
+      <input id="p3" type="text" placeholder="Prompt goes here" />
+      <input id="p4" type="text" placeholder="Prompt goes here" />
+      <input id="p5" type="text" placeholder="Prompt goes here" />
+      <input id="p6" type="text" placeholder="Prompt goes here" />
+      <small>Tip: leave blank to use the default “Prompt goes here”.</small>
+    </div>
+  </div>
+
+  <!-- Weekly prompts -->
+  <div class="row" style="margin-top:14px">
+    <div style="display:flex; flex-direction:column; gap:6px">
+      <label class="section-title">Weekly prompts (used for every week; 2 per page × 4 pages):</label>
+      <input id="w1" type="text" placeholder="Prompt goes here" />
+      <input id="w2" type="text" placeholder="Prompt goes here" />
+      <input id="w3" type="text" placeholder="Prompt goes here" />
+      <input id="w4" type="text" placeholder="Prompt goes here" />
+      <input id="w5" type="text" placeholder="Prompt goes here" />
+      <input id="w6" type="text" placeholder="Prompt goes here" />
+      <input id="w7" type="text" placeholder="Prompt goes here" />
+      <input id="w8" type="text" placeholder="Prompt goes here" />
+      <small>Tip: leave blank to use the default “Prompt goes here”.</small>
+    </div>
+  </div>
+
+  <!-- Monthly prompts -->
+  <div class="row" style="margin-top:14px">
+    <div style="display:flex; flex-direction:column; gap:6px">
+      <label class="section-title">Monthly prompts (used for every month; 2 per page × 3 pages):</label>
+      <input id="m1" type="text" placeholder="Prompt goes here" />
+      <input id="m2" type="text" placeholder="Prompt goes here" />
+      <input id="m3" type="text" placeholder="Prompt goes here" />
+      <input id="m4" type="text" placeholder="Prompt goes here" />
+      <input id="m5" type="text" placeholder="Prompt goes here" />
+      <input id="m6" type="text" placeholder="Prompt goes here" />
+      <small>Tip: leave blank to use the default “Prompt goes here”.</small>
+    </div>
+  </div>
+
+  <!-- Quarterly prompts -->
+  <div class="row" style="margin-top:14px">
+    <div style="display:flex; flex-direction:column; gap:6px">
+      <label class="section-title">Quarterly prompts (used for each quarter; 2 per page × 5 pages):</label>
+      <input id="q1" type="text" placeholder="Prompt goes here" />
+      <input id="q2" type="text" placeholder="Prompt goes here" />
+      <input id="q3" type="text" placeholder="Prompt goes here" />
+      <input id="q4" type="text" placeholder="Prompt goes here" />
+      <input id="q5" type="text" placeholder="Prompt goes here" />
+      <input id="q6" type="text" placeholder="Prompt goes here" />
+      <input id="q7" type="text" placeholder="Prompt goes here" />
+      <input id="q8" type="text" placeholder="Prompt goes here" />
+      <input id="q9" type="text" placeholder="Prompt goes here" />
+      <input id="q10" type="text" placeholder="Prompt goes here" />
+      <small>Tip: leave blank to use the default “Prompt goes here”.</small>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:16px">
+    <button onclick="generatePlanner()">generate pdf</button>
+  </div>
+</div>
+
+<script>
+/* -------- Global left margin -------- */
+const LEFT = 100;
+
+/* ----------------- helpers ----------------- */
+function getWeekNumber(date) {
+  const tempDate = new Date(date.getTime());
+  tempDate.setHours(0,0,0,0);
+  const dayOfWeek = tempDate.getDay();     // 0 = Sun
+  const daysToSunday = dayOfWeek;
+  tempDate.setDate(tempDate.getDate()-daysToSunday+(dayOfWeek===0?0:7));
+  const startOfYear = new Date(tempDate.getFullYear(),0,1);
+  const daysToFirstSunday = startOfYear.getDay()===0 ? 0 : 7-startOfYear.getDay();
+  const firstSunday = new Date(startOfYear.getFullYear(),0,1+daysToFirstSunday);
+  return Math.ceil((tempDate.getTime()-firstSunday.getTime())/(7*24*60*60*1000))+1;
+}
+function formatTime(hour){ if(hour===0||hour===12)return "12"; if(hour<12)return `${hour}`; return `${hour-12}`;}
+function getQuarterFromMonth(monthIndex){ return Math.floor(monthIndex/3)+1; }
+function startOfWeekSunday(d){ const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()); return new Date(t.getFullYear(),t.getMonth(),t.getDate()-t.getDay()); }
+function formatWeekdayMonShortDay(d){
+  const wd=d.toLocaleDateString('en-US',{weekday:'long'});
+  const m=d.toLocaleDateString('en-US',{month:'short'});
+  return `${wd} ${m} ${d.getDate()}`;
+}
+function buildWeeksForYear(year){
+  const jan1=new Date(year,0,1), dec31=new Date(year,11,31);
+  const firstSunday=startOfWeekSunday(jan1), lastSunday=startOfWeekSunday(dec31);
+  const weeks=[];
+  for(let s=new Date(firstSunday); s<=lastSunday; s.setDate(s.getDate()+7)){
+    const start=new Date(s); const end=new Date(s); end.setDate(end.getDate()+6);
+    weeks.push({start,end});
+  }
+  const dateToWeekIndex={};
+  for(let d=new Date(jan1); d<=dec31; d.setDate(d.getDate()+1)){
+    const sunday=startOfWeekSunday(d);
+    const idx=Math.floor((sunday-firstSunday)/(7*24*60*60*1000))+1;
+    dateToWeekIndex[`${d.getMonth()}-${d.getDate()}`]=idx;
+  }
+  return {weeks,dateToWeekIndex,firstSunday};
+}
+const WEEK_MS=7*24*60*60*1000;
+function weekIndexFromDate(d, firstSunday){
+  const s=startOfWeekSunday(d);
+  const sUTC=Date.UTC(s.getFullYear(),s.getMonth(),s.getDate());
+  const fUTC=Date.UTC(firstSunday.getFullYear(),firstSunday.getMonth(),firstSunday.getDate());
+  return Math.floor((sUTC-fUTC)/WEEK_MS)+1;
+}
+
+// ---------- GOALS helpers ----------
+function drawGoalHeader(doc, year, goalNo, { suffix = '', goalsIndexFirstPage = null } = {}) {
+  const LEFT = 100;
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(50);
+
+  // Year (link back to Annual)
+  const yearStr = `${year} `;
+  doc.textWithLink(yearStr, LEFT, 100, { pageNumber: 1 });
+  let x = LEFT + doc.getTextWidth(yearStr);
+
+  // "Goal" (link to goals index, if provided)
+  const goalWord = 'Goal';
+  if (goalsIndexFirstPage) {
+    doc.textWithLink(goalWord, x, 100, { pageNumber: goalsIndexFirstPage });
+  } else {
+    doc.text(goalWord, x, 100);
+  }
+  x += doc.getTextWidth(goalWord);
+
+  // " <n>"
+  const numStr = ` ${goalNo}`;
+  doc.text(numStr, x, 100);
+  x += doc.getTextWidth(numStr);
+
+  if (suffix) {
+    const suf = ` — ${suffix}`;
+    doc.text(suf, x, 100);
+  }
+
+  return x; // return last x so we can draw an underline on page 1
+}
+
+function drawEmptyLabeledBox(doc, x, y, w, h, title) {
+  doc.setDrawColor(0,0,0);
+  doc.setLineWidth(1.8);
+  doc.rect(x, y, w, h);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(32);
+  doc.text(title, x + 12, y + 38);
+}
+
+function drawGoalsIndexPage(doc, {
+  year, pageIndex, totalPages, startNumber, count, goalFirstPages
+}) {
+  const LEFT = 100, RIGHT_MARGIN = 40, TOP = 80, TABLE_TOP = 130, BOTTOM = 55;
+
+  // Title: "2025 Goals 1/2"
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(36);
+  const yearStr = `${year} `;
+  doc.textWithLink(yearStr, LEFT, TOP, { pageNumber: 1 });
+  const x1 = LEFT + doc.getTextWidth(yearStr);
+  doc.text('Goals ', x1, TOP);
+  const x2 = x1 + doc.getTextWidth('Goals ');
+  doc.text(`${pageIndex}/${totalPages}`, x2 + 10, TOP);
+
+  // Table geometry
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const tableLeft = LEFT;
+  const tableRight = PAGE_W - RIGHT_MARGIN;
+  const tableTop = TABLE_TOP;
+  const tableBottom = PAGE_H - BOTTOM;
+  const tableW = tableRight - tableLeft;
+
+  // Column widths
+  const numColW   = 48;                               // narrow number column
+  const statusColW = 180;
+  const dueColW    = 240;
+  const titleColW  = tableW - numColW - dueColW - statusColW;
+
+  // Header band
+  const headerH = 54;
+  doc.setDrawColor(0,0,0); doc.setLineWidth(1.6);
+  // Outer header cells (Title, Due Date, Status) — number column has no header
+  doc.rect(tableLeft + numColW, tableTop, titleColW, headerH);
+  doc.rect(tableLeft + numColW + titleColW, tableTop, dueColW, headerH);
+  doc.rect(tableLeft + numColW + titleColW + dueColW, tableTop, statusColW, headerH);
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(32);
+  doc.text('Title',     tableLeft + numColW + 12,               tableTop + 38);
+  doc.text('Due Date',  tableLeft + numColW + titleColW + 12,   tableTop + 38);
+  doc.text('Status',    tableLeft + numColW + titleColW + dueColW + 12, tableTop + 38);
+
+  // Row area (fill page)
+  const rowsTop = tableTop + headerH;
+  const rowsH = tableBottom - rowsTop;
+  const rows = count;                                   // how many numbers on this page
+  const rowH = rowsH / rows;
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(30);
+
+  // Draw rows
+  let n = startNumber;
+  for (let r = 0; r < rows; r++, n++) {
+    const y = rowsTop + r * rowH;
+
+    // Row rectangles
+    doc.setDrawColor(0,0,0); doc.setLineWidth(1.2);
+    // number cell
+    doc.rect(tableLeft, y, numColW, rowH);
+    // Title / Due Date / Status cells
+    doc.rect(tableLeft + numColW, y, titleColW, rowH);
+    doc.rect(tableLeft + numColW + titleColW, y, dueColW, rowH);
+    doc.rect(tableLeft + numColW + titleColW + dueColW, y, statusColW, rowH);
+
+    // Number centered vertically, slightly inset
+    const label = String(n);
+    const tx = tableLeft + 14;
+    const ty = y + rowH / 2 + 10;
+    const linkPage = goalFirstPages[n];
+    if (linkPage) {
+      doc.textWithLink(label, tx, ty, { pageNumber: linkPage });
+      // make the whole number cell a hit target
+      doc.link(tableLeft, y, numColW, rowH, { pageNumber: linkPage });
+    } else {
+      doc.text(label, tx, ty);
+    }
+  }
+}
+
+
+function drawGoalPage1(doc, { year, goalNo, goalsIndexFirstPage }) {
+  const LEFT = 100, RIGHT_MARGIN = 40, BOTTOM = 55;
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+
+  const endX = drawGoalHeader(doc, year, goalNo, { goalsIndexFirstPage });
+  // Underline after the goal number (like your mock)
+  doc.setDrawColor(0,0,0); doc.setLineWidth(2);
+  doc.line(endX + 16, 104, PAGE_W - RIGHT_MARGIN, 104);
+
+  // Four stacked boxes
+  const titles = [
+    'What is your goal?',
+    'Why is it your goal?',
+    'How will you achieve it?',
+    'What metrics or milestones will you track?'
+  ];
+  const topY = 130, gapY = 24;
+  const availH = PAGE_H - BOTTOM - topY - gapY * (titles.length - 1);
+  const boxH = Math.floor(availH / titles.length);
+  const boxW = PAGE_W - LEFT - RIGHT_MARGIN;
+
+  let y = topY;
+  titles.forEach(t => {
+    drawEmptyLabeledBox(doc, LEFT, y, boxW, boxH, t);
+    y += boxH + gapY;
+  });
+}
+
+function drawGoalPlanPage(doc, { year, goalNo, goalsIndexFirstPage }) {
+  const LEFT = 100, RIGHT_MARGIN = 40, BOTTOM = 55;
+
+  // Header: "2025 Goal N — Plan"
+  drawGoalHeader(doc, year, goalNo, { suffix: 'Plan', goalsIndexFirstPage });
+
+  // Ruled body (like Notes)
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const lineLeft = LEFT;
+  const lineRight = PAGE_W - RIGHT_MARGIN;
+  const firstY = 140;
+  const spacing = 46;
+
+  doc.setDrawColor(100,100,100);
+  doc.setLineWidth(1);
+  for (let y = firstY; y < PAGE_H - BOTTOM; y += spacing) {
+    doc.line(lineLeft, y, lineRight, y);
+  }
+}
+
+function drawGoalNotesPage(doc, { year, goalNo, goalsIndexFirstPage }) {
+  const LEFT = 100, RIGHT_MARGIN = 40, BOTTOM = 55;
+
+  drawGoalHeader(doc, year, goalNo, { suffix: 'Notes', goalsIndexFirstPage });
+
+  // Ruled page body
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const lineLeft = LEFT;
+  const lineRight = PAGE_W - RIGHT_MARGIN;
+  const firstY = 140;
+  const spacing = 46;
+
+  doc.setDrawColor(100,100,100);
+  doc.setLineWidth(1);
+  for (let y = firstY; y < PAGE_H - BOTTOM; y += spacing) {
+    doc.line(lineLeft, y, lineRight, y);
+  }
+}
+
+function isLastDayOfMonth(d) {
+  return d.getDate() === new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+}
+function firstSaturdayAfterQuarterStart(year, quarter) {
+  const qStartMonth = (quarter - 1) * 3;
+  const start = new Date(year, qStartMonth, 1);
+  let offset = (6 - start.getDay() + 7) % 7; // 0..6 days until Saturday
+  if (offset === 0) offset = 7;               // strictly AFTER the 1st
+  return new Date(year, qStartMonth, 1 + offset);
+}
+function isFirstSaturdayAfterQuarterStart(d) {
+  const q = getQuarterFromMonth(d.getMonth());
+  const sat = firstSaturdayAfterQuarterStart(d.getFullYear(), q);
+  return d.getFullYear() === sat.getFullYear() &&
+         d.getMonth()    === sat.getMonth() &&
+         d.getDate()     === sat.getDate();
+}
+
+/* --------- planner drawing --------- */
+function drawHourGrid(doc,{
+  headerBaselineY=130, headerGap=26, rightMargin=40, gridRightX=null, labelLeftMargin=LEFT,
+  labelFontSize=42, firstHour=5, lastHour=21, bottomMargin=55
+}={}){
+  const PAGE_WIDTH=doc.internal.pageSize.getWidth();
+  const PAGE_HEIGHT=doc.internal.pageSize.getHeight();
+  const startY=headerBaselineY+headerGap;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(labelFontSize);
+  const labelX=labelLeftMargin;
+  const maxLabelWidth=Math.max(doc.getTextWidth('12'),doc.getTextWidth('10'),doc.getTextWidth('11'));
+  const labelGutter=14;
+  const leftX=labelX+maxLabelWidth+labelGutter;
+  const rightX=gridRightX ?? (PAGE_WIDTH-rightMargin);
+
+  const hoursCount=lastHour-firstHour+1;
+  const availableHeight=PAGE_HEIGHT-bottomMargin-startY;
+  const blockHeight=Math.floor(availableHeight/hoursCount);
+  const BASELINE_ADJUST=labelFontSize*0.35;
+
+  for(let i=0;i<hoursCount;i++){
+    const hour=firstHour+i;
+    const topY=startY+i*blockHeight;
+    const centerY=topY+blockHeight/2;
+    const botY=topY+blockHeight;
+
+    doc.setDrawColor(0,0,0); doc.setLineWidth(2); doc.line(leftX,topY,rightX,topY);
+    doc.setDrawColor(160,160,160); doc.setLineWidth(1); doc.line(leftX,centerY,rightX,centerY);
+    doc.setDrawColor(0,0,0); doc.setLineWidth(2); doc.line(leftX,botY,rightX,botY);
+
+    const baselineY=centerY+BASELINE_ADJUST;
+    doc.setTextColor(0,0,0); doc.text(formatTime(hour),labelX,baselineY);
+  }
+}
+
+function drawLinedSectionPage(doc, title, pageIndex, totalPages, year) {
+  const LEFT = 100, RIGHT_MARGIN = 40, BOTTOM = 55;
+
+  // Title: "2025 {Title} 1/10" with the year linking to Annual (page 1)
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(50);
+
+  const yearStr = `${year} `;
+  doc.textWithLink(yearStr, LEFT, 100, { pageNumber: 1 }); // link year back to annual
+  const yW = doc.getTextWidth(yearStr);
+
+  doc.text(`${title} ${pageIndex}/${totalPages}`, LEFT + yW, 100);
+
+  // Ruled lines
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const lineLeft  = LEFT;
+  const lineRight = PAGE_W - RIGHT_MARGIN;
+  const firstY    = 140;
+  const spacing   = 46;
+
+  doc.setDrawColor(100,100,100);
+  doc.setLineWidth(1);
+  for (let y = firstY; y < PAGE_H - BOTTOM; y += spacing) {
+    doc.line(lineLeft, y, lineRight, y);
+  }
+}
+
+
+function drawRightSidebar(doc, {
+  topY,
+  rightMargin = 40,
+  sidebarWidth = 480,
+  columnGap = 28,
+  bottomMargin = 55,
+  titleFontSize = 42,
+  boxGap = 36,
+  // contextual links for the Objectives list on daily pages
+  objectives = {
+    date: null,              // Date object for this page
+    dailyLink: null,         // daily journal (first page for that date)
+    weeklyLink: null,        // weekly journal (first page for that week)
+    monthlyLink: null,       // monthly journal (first page for that month)
+    quarterlyLink: null,     // quarterly journal (first page for that quarter)
+    goalsLink: null,           // NEW: goals index first page
+    sectionLinks: {          // NEW: static sections
+      meditation: null,      // Meditation section first page
+      mantra: null,          // Mantra section first page
+      wisdom: null,          // Wisdom section first page
+      timeBlock: null,       // Time Block section first page
+      training: null,        // Training Plan section first page
+      shutdown: null         // Shutdown Checklist section first page
+    }
+  }
+} = {}) {
+  const PAGE_WIDTH  = doc.internal.pageSize.getWidth();
+  const PAGE_HEIGHT = doc.internal.pageSize.getHeight();
+
+  const x = PAGE_WIDTH - rightMargin - sidebarWidth;
+  const y = topY;
+  const totalH = PAGE_HEIGHT - bottomMargin - y;
+
+  // MIT + Objectives (rest of column)
+  const mitH     = Math.round(totalH * 0.26);
+  const missionH = totalH - mitH - boxGap;
+
+  const boxes = [
+    { key: 'mit',        title: 'MIT',        x, y,                    w: sidebarWidth, h: mitH },
+    { key: 'objectives', title: 'Objectives', x, y: y + mitH + boxGap, w: sidebarWidth, h: missionH }
+  ];
+
+  boxes.forEach(b => {
+    // border
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(2);
+    doc.rect(b.x, b.y, b.w, b.h);
+
+    // titles
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(b.key === 'objectives' ? titleFontSize + 10 : titleFontSize);
+
+    // left-aligned title (Objectives title links to To-Do List section)
+    const tx = b.x + 14;
+    const ty = b.y + 52;
+    if (b.key === 'objectives' && objectives.sectionLinks?.todoList) {
+    doc.textWithLink(b.title, tx, ty, { pageNumber: objectives.sectionLinks.todoList });
+
+    // (Optional) make the whole title area a larger tap target:
+    const w = doc.getTextWidth(b.title);
+    doc.link(tx - 2, ty - 34, w + 6, 40, { pageNumber: objectives.sectionLinks.todoList });
+    } else {
+    doc.text(b.title, tx, ty);
+    }
+
+
+    // --- MIT box: add ruled lines ---
+    if (b.key === 'mit') {
+      doc.setDrawColor(100, 100, 100);
+      doc.setLineWidth(1);
+      const lineLeft   = b.x + 18;
+      const lineRight  = b.x + b.w - 18;
+      const firstLineY = ty + 24;     // start just under the title
+      const lineSpacing = 46;
+      const maxY = b.y + b.h - 18;
+      for (let ly = firstLineY; ly < maxY; ly += lineSpacing) {
+        doc.line(lineLeft, ly, lineRight, ly);
+      }
+      return; // continue to next box
+    }
+
+    if (b.key === 'objectives') {
+      // ---------- Checklist ----------
+      // +20% font size and +20% row spacing
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(43);   // was 36
+      const leftPad  = b.x + 18;
+      const rowGap   = 67;   // was 56
+      const boxSize  = 30;
+      const labelGap = 16;
+
+      // base items (with links to static sections where appropriate)
+      const rows = [
+        { label: 'Meditate',       link: objectives.sectionLinks?.meditation },
+        { label: 'Daily Journal',  link: objectives.dailyLink },          // renamed + linked
+        { label: 'Mantra',         link: objectives.sectionLinks?.mantra },
+        { label: 'Wisdom',         link: objectives.sectionLinks?.wisdom },
+        { label: 'Time Block',     link: objectives.sectionLinks?.timeBlock },
+        { label: 'Train',          link: objectives.sectionLinks?.training },
+        { label: 'Shutdown',       link: objectives.sectionLinks?.shutdown }
+      ];
+
+        // Insert Weekly / Monthly right after "Daily Journal".
+        // Then (if applicable) insert Quarterly Journal right after those.
+        // Finally, if Saturday, insert Review Goals after the journal items cluster.
+        const D = objectives.date;
+        const afterDaily = rows.findIndex(r => r.label === 'Daily Journal') + 1;
+
+        // Build the cluster in order
+        const cluster = [];
+        if (D && D.getDay() === 6 && objectives.weeklyLink) {
+        cluster.push({ label: 'Weekly Journal', link: objectives.weeklyLink });
+        }
+        if (D && isLastDayOfMonth(D) && objectives.monthlyLink) {
+        cluster.push({ label: 'Monthly Journal', link: objectives.monthlyLink });
+        }
+        if (D && isFirstSaturdayAfterQuarterStart(D) && objectives.quarterlyLink) {
+        cluster.push({ label: 'Quarterly Journal', link: objectives.quarterlyLink });
+        }
+        // Add Review Goals if Saturday
+        if (D && D.getDay() === 6 && objectives.goalsLink) {
+        cluster.push({ label: 'Review Goals', link: objectives.goalsLink });
+        }
+
+        if (cluster.length) {
+        rows.splice(afterDaily, 0, ...cluster);
+        }
+
+
+      // More space under title before first row
+      let baseY = ty + 56;
+
+      function drawRow(text, linkPageNumber) {
+        // checkbox
+        doc.setFillColor(255, 255, 255);
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(1.4);
+        const boxTop = baseY - (boxSize * 0.75);
+        doc.rect(leftPad, boxTop, boxSize, boxSize, 'FD');
+
+        // label
+        const textX = leftPad + boxSize + labelGap;
+        doc.text(text, textX, baseY);
+
+        // clickable row (if linked)
+        if (linkPageNumber) {
+          const hitX = leftPad - 4;
+          const hitY = boxTop - 6;
+          const hitW = b.w - (hitX - b.x) - 14;
+          const hitH = boxSize + 20;
+          doc.link(hitX, hitY, hitW, hitH, { pageNumber: linkPageNumber });
+        }
+
+        baseY += rowGap;
+      }
+
+      rows.forEach(r => drawRow(r.label, r.link));
+
+      // Ruled area below checklist (no "To-Do" label)
+      doc.setDrawColor(100, 100, 100);
+      doc.setLineWidth(1);
+      const lineLeft   = leftPad + 4;
+      const lineRight  = b.x + b.w - 18;
+      const firstLineY = baseY + 24;
+      const lineSpacing = 46;
+      const bottomPad = 18;
+      const maxY = b.y + b.h - bottomPad;
+      for (let ly = firstLineY; ly < maxY; ly += lineSpacing) {
+        doc.line(lineLeft, ly, lineRight, ly);
+      }
+
+      // restore
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(titleFontSize);
+    }
+  });
+
+  return { sidebarLeftX: x, sidebarRightX: x + sidebarWidth };
+}
+
+
+
+
+/* ----------------- journal drawing (daily + weekly + monthly + quarterly) ----------------- */
+const JOURNAL_LEFT_MARGIN = LEFT;
+const JOURNAL_RIGHT_MARGIN = 40;
+const JOURNAL_BOTTOM_MARGIN = 55;
+
+function drawJournalPromptBox(doc, x, y, w, h, title){
+  doc.setDrawColor(0,0,0); doc.setLineWidth(1.8); doc.rect(x,y,w,h);
+  doc.setFont('helvetica','bold'); doc.setFontSize(36);
+  const tx = x + 12, ty = y + 40;
+  doc.text(title || 'Prompt goes here', tx, ty);
+
+  const padTop = 60, padSide = 24, padBottom = 20;
+  const lx1 = x + padSide, lx2 = x + w - padSide;
+  const firstY = y + padTop;
+  const innerH = h - (padTop + padBottom);
+  const spacing = 42;
+  const count = Math.floor(innerH / spacing);
+  doc.setDrawColor(150,150,150); doc.setLineWidth(1);
+  for(let i=0;i<count;i++){ const ly = firstY + i*spacing; doc.line(lx1, ly, lx2, ly); }
+}
+
+function drawJournalPage(doc, date, weekIndex, headings, linkToPlanner, linkToMonthlyJournal){
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const headerY = 130;
+  const weekday = date.toLocaleDateString('en-US',{weekday:'long'});
+  const monthName = date.toLocaleDateString('en-US',{month:'long'});
+  const year = date.getFullYear();
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(50);
+  doc.textWithLink(weekday, JOURNAL_LEFT_MARGIN, headerY, { pageNumber: linkToPlanner });
+  let x = JOURNAL_LEFT_MARGIN + doc.getTextWidth(weekday);
+  doc.text(', ', x, headerY); x += doc.getTextWidth(', ');
+  doc.textWithLink(monthName, x, headerY, { pageNumber: linkToMonthlyJournal }); x += doc.getTextWidth(monthName);
+  const dayStr = ` ${date.getDate()}, `; doc.text(dayStr, x, headerY); x += doc.getTextWidth(dayStr);
+  doc.text(`${year}`, x, headerY); x += doc.getTextWidth(`${year}`);
+  doc.text(' | ', x, headerY); x += doc.getTextWidth(' | ');
+  doc.text(`Week ${weekIndex}`, x, headerY);
+
+  const topY = headerY + 30;
+  const usableW = PAGE_W - JOURNAL_LEFT_MARGIN - JOURNAL_RIGHT_MARGIN;
+  const gapY = 28;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const availH = pageHeight - JOURNAL_BOTTOM_MARGIN - topY;
+  const boxH = Math.floor((availH - gapY) / 2);
+  drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY, usableW, boxH, headings[0] || 'Prompt goes here');
+  drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY + boxH + gapY, usableW, boxH, headings[1] || 'Prompt goes here');
+}
+
+function drawWeeklyJournalPage(doc, weekIndex, start, end, year, monthlyJournalFirstPage, headings, linkBackToWeeklyPlanner){
+  doc.setFont('helvetica','bold'); doc.setFontSize(34);
+  const titleLeft = LEFT, titleY = 90; let x = titleLeft;
+
+  const weekLabel = `Week ${weekIndex}`;
+  doc.textWithLink(weekLabel, x, titleY, { pageNumber: linkBackToWeeklyPlanner });
+  x += doc.getTextWidth(weekLabel);
+
+  doc.text(' | ', x, titleY); x += doc.getTextWidth(' | ');
+
+  const smName = start.toLocaleDateString('en-US',{month:'long'});
+  doc.textWithLink(smName, x, titleY, { pageNumber: monthlyJournalFirstPage[start.getMonth()] });
+  x += doc.getTextWidth(smName);
+
+  const sDay = ` ${start.getDate()}`; doc.text(sDay, x, titleY); x += doc.getTextWidth(sDay);
+  doc.text(' - ', x, titleY); x += doc.getTextWidth(' - ');
+
+  const emName = end.toLocaleDateString('en-US',{month:'long'});
+  doc.textWithLink(emName, x, titleY, { pageNumber: monthlyJournalFirstPage[end.getMonth()] });
+  x += doc.getTextWidth(emName);
+
+  const eDayComma = ` ${end.getDate()}, `; doc.text(eDayComma, x, titleY); x += doc.getTextWidth(eDayComma);
+  doc.textWithLink(`${year}`, x, titleY, { pageNumber: 1 });
+
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const topY = titleY + 30;
+  const usableW = PAGE_W - JOURNAL_LEFT_MARGIN - JOURNAL_RIGHT_MARGIN;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const gapY = 28;
+  const availH = pageHeight - JOURNAL_BOTTOM_MARGIN - topY;
+  const boxH = Math.floor((availH - gapY) / 2);
+  drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY, usableW, boxH, headings[0] || 'Prompt goes here');
+  drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY + boxH + gapY, usableW, boxH, headings[1] || 'Prompt goes here');
+}
+
+/* ---- NEW: Quarterly journal page ---- */
+function drawQuarterlyJournalPage(doc, q, year, quarterPageNumbers, headings){
+  // Title: "Quarter N, YEAR" — "Quarter N" links back to quarter planner; year links to annual
+  doc.setFont('helvetica','bold'); doc.setFontSize(50);
+  const qTitle = `Quarter ${q}`;
+  doc.textWithLink(qTitle, LEFT, 100, { pageNumber: quarterPageNumbers[q] });
+  const qW = doc.getTextWidth(qTitle);
+  doc.text(',', LEFT + qW, 100);
+  const commaW = doc.getTextWidth(',');
+  doc.textWithLink(` ${year}`, LEFT + qW + commaW, 100, { pageNumber: 1 });
+
+  // Two prompt boxes
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const topY = 160;
+  const usableW = PAGE_W - JOURNAL_LEFT_MARGIN - JOURNAL_RIGHT_MARGIN;
+  const gapY = 28;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const availH = pageHeight - JOURNAL_BOTTOM_MARGIN - topY;
+  const boxH = Math.floor((availH - gapY) / 2);
+  drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY, usableW, boxH, headings[0] || 'Prompt goes here');
+  drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY + boxH + gapY, usableW, boxH, headings[1] || 'Prompt goes here');
+}
+
+/* --------------- main generator --------------- */
+function generatePlanner(){
+  const year = document.getElementById('year').value;
+  if(!year || year < 1900 || year > 2100){ alert('please insert a valid year'); return; }
+
+  const defaultText = 'Prompt goes here';
+
+  // DAILY prompts (6)
+  const prompts = [];
+  for(let i=1;i<=6;i++){ const v=(document.getElementById(`p${i}`).value||'').trim(); prompts.push(v||defaultText); }
+
+  // WEEKLY prompts (8)
+  const weeklyPrompts = [];
+  for(let i=1;i<=8;i++){ const v=(document.getElementById(`w${i}`)?.value||'').trim(); weeklyPrompts.push(v||defaultText); }
+
+  // MONTHLY prompts (6)
+  const monthlyPrompts = [];
+  for(let i=1;i<=6;i++){ const v=(document.getElementById(`m${i}`)?.value||'').trim(); monthlyPrompts.push(v||defaultText); }
+
+  // QUARTERLY prompts (10)
+  const quarterlyPrompts = [];
+  for(let i=1;i<=10;i++){ const v=(document.getElementById(`q${i}`)?.value||'').trim(); quarterlyPrompts.push(v||defaultText); }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF('p','pt',[1404,1872]);
+
+  /* ---------- page index reservation ---------- */
+  // Page 1: Annual overview
+  let currentPage = 1;
+
+// ---- GOALS section reservation (2-page index; 12 rows per page) ----
+const GOALS_ROWS_PER_INDEX = 12;
+const GOALS_PER_PAGE = GOALS_ROWS_PER_INDEX;    // 12 numbers per index page
+const GOALS_INDEX_PAGES = 2;
+const GOALS_TOTAL = GOALS_PER_PAGE * GOALS_INDEX_PAGES; // 24 total goals
+
+const goalsIndexPages = [currentPage + 1, currentPage + 2];
+currentPage += GOALS_INDEX_PAGES;
+
+const goalFirstPages = {}; // 1..GOALS_TOTAL -> first page of that goal’s 3
+let gfp = currentPage + 1;
+for (let n = 1; n <= GOALS_TOTAL; n++) {
+  goalFirstPages[n] = gfp;
+  gfp += 3; // each goal has 3 pages
+}
+currentPage += GOALS_TOTAL * 3;
+
+
+// ---- Static sections (right after Annual overview) ----
+const sectionsSpec = [
+  { key: 'todoList',  title: 'To-Do List',          pages: 20 },
+  { key: 'meditation', title: 'Meditation',         pages: 10 },
+  { key: 'mantra',     title: 'Mantra',             pages: 5  },
+  { key: 'wisdom',     title: 'Wisdom',             pages: 20 },
+  { key: 'timeBlock',  title: 'Time Block',         pages: 5  },
+  { key: 'training',   title: 'Training Plan',      pages: 15 },
+  { key: 'shutdown',   title: 'Shutdown Checklist', pages: 5  }
+];
+
+
+const sectionFirstPage = {};  // key -> first page in that section
+let sx = currentPage + 1;
+let totalSectionPages = 0;
+for (const s of sectionsSpec) {
+  sectionFirstPage[s.key] = sx;
+  sx += s.pages;
+  totalSectionPages += s.pages;
+}
+currentPage += totalSectionPages; // advance past the sections
+
+
+
+  // monthly planner pages
+  const monthlyPageNumbers = {};              // month -> page
+  for(let m=0;m<12;m++){ monthlyPageNumbers[m]=currentPage+1+m; }
+  currentPage += 12;
+
+  // quarter planner pages
+  const quarterPageNumbers = {};              // quarter -> page
+  for(let q=1;q<=4;q++){ quarterPageNumbers[q]=currentPage+q; }
+  currentPage += 4;
+
+  // weeks (planner)
+  const { weeks, firstSunday } = buildWeeksForYear(Number(year));
+  const weeklyPageNumbers = {};               // weekIndex -> page
+  for(let i=0;i<weeks.length;i++){ weeklyPageNumbers[i+1]=currentPage+(i+1); }
+  currentPage += weeks.length;
+
+  // dates enumeration
+  const allDates = [];
+  for(let month=0; month<12; month++){
+    for(let day=1; day<=31; day++){
+      const d = new Date(year, month, day);
+      if(d.getMonth()!==month) break;
+      allDates.push({key:`${month}-${day}`, date:d, month, day});
+    }
+  }
+
+  // daily PLANNER pages
+  const plannerDailyPageNumbers = {};         // key -> page
+  let idx = currentPage + 1;
+  for(const it of allDates){ plannerDailyPageNumbers[it.key] = idx++; }
+  currentPage += allDates.length;
+
+  // daily JOURNAL pages (3/day)
+  const journalDailyFirstPage = {};           // key -> first of 3
+  let jdx = currentPage + 1;
+  for(const it of allDates){
+    journalDailyFirstPage[it.key]=jdx;
+    jdx += 3;
+  }
+  currentPage += allDates.length*3;
+
+  // weekly JOURNAL pages (4/week)
+  const weeklyJournalFirstPage = {};          // week -> first of 4
+  let wjx = currentPage + 1;
+  for(let w=1; w<=weeks.length; w++){
+    weeklyJournalFirstPage[w]=wjx;
+    wjx += 4;
+  }
+  currentPage += weeks.length * 4;
+
+  // QUARTERLY JOURNAL pages (5/quarter)  <-- reserve BEFORE drawing quarter planner
+  const quarterlyJournalFirstPage = {};       // quarter -> first of 5
+  let qjx = currentPage + 1;
+  for(let q=1; q<=4; q++){
+    quarterlyJournalFirstPage[q]=qjx;
+    qjx += 5;
+  }
+  currentPage += 4 * 5;
+
+  // MONTHLY JOURNAL pages (3/month)
+  const monthlyJournalFirstPage = {};         // month -> first of 3
+  let mjx = currentPage + 1;
+  for(let m=0; m<12; m++){
+    monthlyJournalFirstPage[m]=mjx;
+    mjx += 3;
+  }
+  currentPage += 12 * 3;
+
+  /* ---------- Annual overview ---------- */
+/* ---------- Annual overview ---------- */
+doc.setFontSize(60);
+doc.setFont('helvetica','bold');
+
+// "Annual overview " + year (year links to Goals index page 1)
+const annualPrefix = 'Annual overview ';
+doc.text(annualPrefix, LEFT, 80);
+const prefW = doc.getTextWidth(annualPrefix);
+doc.textWithLink(String(year), LEFT + prefW, 80, { pageNumber: goalsIndexPages[0] });
+
+  const columnX=[LEFT, LEFT+450, LEFT+900];
+  const rowY=[180,540,900,1260];
+  doc.setFontSize(35);
+  const weekdays=["S","M","T","W","T","F","S"], weekdayOffset=60;
+
+  let monthIndex=0;
+  for(let row=0; row<4; row++){
+    for(let col=0; col<3; col++){
+      if(monthIndex>=12) break;
+      const month=monthIndex;
+      const monthName=new Date(year,month).toLocaleDateString('en-US',{month:'long'});
+      let dayX=columnX[col], dayY=rowY[row];
+
+      doc.textWithLink(monthName, dayX, dayY, { pageNumber: monthlyPageNumbers[month] });
+      dayY += 40;
+      for(let i=0;i<weekdays.length;i++){ doc.text(weekdays[i], dayX+i*weekdayOffset, dayY); }
+      dayY += 40;
+
+      const startDay=new Date(year,month,1).getDay();
+      const offset=startDay; dayX += offset*weekdayOffset;
+      for(let day=1; day<=31; day++){
+        const d=new Date(year,month,day); if(d.getMonth()!==month) break;
+        doc.textWithLink(`${day}`, dayX, dayY, { pageNumber: plannerDailyPageNumbers[`${month}-${day}`] });
+        dayX += weekdayOffset;
+        if((day+offset)%7===0){ dayX=columnX[col]; dayY += 45; }
+      }
+      monthIndex++;
+    }
+  }
+
+  // ---- GOALS index (two pages) ----
+doc.addPage();
+drawGoalsIndexPage(doc, {
+  year: Number(year),
+  pageIndex: 1,
+  totalPages: GOALS_INDEX_PAGES,
+  startNumber: 1,
+  count: GOALS_PER_PAGE,
+  goalFirstPages
+});
+
+doc.addPage();
+drawGoalsIndexPage(doc, {
+  year: Number(year),
+  pageIndex: 2,
+  totalPages: GOALS_INDEX_PAGES,
+  startNumber: GOALS_PER_PAGE + 1,
+  count: GOALS_PER_PAGE,
+  goalFirstPages
+});
+
+
+// ---- GOALS detail pages (3 pages per goal) ----
+for (let n = 1; n <= GOALS_TOTAL; n++) {
+  // Page 1 — four question boxes
+  doc.addPage();
+  drawGoalPage1(doc, {
+    year: Number(year),
+    goalNo: n,
+    goalsIndexFirstPage: goalsIndexPages[0]
+  });
+
+  // Page 2 — Plan
+  doc.addPage();
+  drawGoalPlanPage(doc, {
+    year: Number(year),
+    goalNo: n,
+    goalsIndexFirstPage: goalsIndexPages[0]
+  });
+
+  // Page 3 — Notes
+  doc.addPage();
+  drawGoalNotesPage(doc, {
+    year: Number(year),
+    goalNo: n,
+    goalsIndexFirstPage: goalsIndexPages[0]
+  });
+}
+
+
+// ---- DRAW the static sections right after the annual page ----
+for (const s of sectionsSpec) {
+  for (let i = 1; i <= s.pages; i++) {
+    doc.addPage();
+    drawLinedSectionPage(doc, s.title, i, s.pages, Number(year));
+  }
+}
+
+
+  /* ---------- MONTHLY PAGES (planner) ---------- */
+  for(let month=0; month<12; month++){
+    doc.addPage();
+
+    const monthName=new Date(year,month).toLocaleDateString('en-US',{month:'long'});
+    const q=getQuarterFromMonth(month);
+    doc.setFontSize(50); doc.setFont('helvetica','bold');
+
+    // Month → Monthly Journal
+    doc.textWithLink(`${monthName} `, LEFT, 100, { pageNumber: monthlyJournalFirstPage[month] });
+    const monthWidth=doc.getTextWidth(`${monthName} `);
+    doc.textWithLink(`${year}`, LEFT+monthWidth, 100, { pageNumber: 1 });
+    const yearWidth=doc.getTextWidth(`${year}`);
+    const commaX=LEFT+monthWidth+yearWidth;
+    doc.text(',', commaX, 100);
+    const commaW=doc.getTextWidth(',');
+    doc.textWithLink(` Q${q}`, commaX+commaW, 100, { pageNumber: quarterPageNumbers[q] });
+
+    const calendarStartY=200;
+    const availableHeight=1872-calendarStartY-100;
+    const calendarHeight=availableHeight*0.65;
+    const calendarWidth=1200;
+    const cellWidth=calendarWidth/7;
+
+    const startDay=new Date(year,month,1).getDay(); const offset=startDay;
+    const daysInMonth=new Date(year,month+1,0).getDate();
+    const weeksNeeded=Math.ceil((daysInMonth+offset)/7);
+    const cellHeight=calendarHeight/weeksNeeded;
+
+    const weekdayNames=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    doc.setFontSize(25); doc.setFont('helvetica','bold');
+    for(let i=0;i<7;i++){
+      const x=LEFT+i*cellWidth, y=calendarStartY;
+      doc.setDrawColor(0,0,0); doc.setLineWidth(2); doc.rect(x,y-30,cellWidth,50);
+      const textWidth=doc.getTextWidth(weekdayNames[i]);
+      doc.text(weekdayNames[i], x+(cellWidth-textWidth)/2, y-5);
+    }
+
+    doc.setFont('helvetica','normal'); doc.setFontSize(30);
+    let currentWeek=0, currentDOW=offset;
+    for(let day=1; day<=daysInMonth; day++){
+      const x=LEFT+currentDOW*cellWidth;
+      const y=calendarStartY+20+currentWeek*cellHeight;
+      doc.setDrawColor(0,0,0); doc.setLineWidth(1); doc.rect(x,y,cellWidth,cellHeight);
+      doc.textWithLink(`${day}`, x+10, y+35, { pageNumber: plannerDailyPageNumbers[`${month}-${day}`] });
+      currentDOW++; if(currentDOW>=7){ currentDOW=0; currentWeek++; }
+    }
+
+    // --- Notes lines under the calendar (fill to bottom of page) ---
+{
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const RIGHT_MARGIN = 40;                  // keep consistent with your layout
+  const lineLeft  = LEFT;                   // same left margin as everything
+  // Match the calendar width so lines align with the grid; use next line instead
+  // if you want full page width to the right margin:
+  const lineRight = LEFT + calendarWidth;   // or: doc.internal.pageSize.getWidth() - RIGHT_MARGIN
+
+  // Bottom of the calendar grid (after the last week row)
+  const calendarBottomY = calendarStartY + 20 + (weeksNeeded * cellHeight);
+
+  const firstLineY = calendarBottomY + 24;  // small gap under grid
+  const lineSpacing = 42;                   // same spacing as other ruled pages
+  const bottomMargin = 55;                  // keep consistent
+
+  doc.setDrawColor(200, 200, 200);
+  doc.setLineWidth(1);
+
+  for (let y = firstLineY; y < PAGE_H - bottomMargin; y += lineSpacing) {
+    doc.line(lineLeft, y, lineRight, y);
+  }
+}
+
+  }
+
+  /* ---------- QUARTER PAGES (planner) ---------- */
+  for(let q=1; q<=4; q++){
+    doc.addPage();
+    doc.setFont('helvetica','bold'); doc.setFontSize(50);
+    const left=LEFT, titleY=120;
+
+    // Link Quarter title → first quarterly journal page
+    const qTitle = `Quarter ${q}`;
+    doc.textWithLink(qTitle, left, titleY, { pageNumber: quarterlyJournalFirstPage[q] });
+    const qW = doc.getTextWidth(qTitle);
+    doc.text(',', left + qW, titleY);
+    const commaW = doc.getTextWidth(',');
+    doc.textWithLink(` ${year}`, left + qW + commaW, titleY, { pageNumber: 1 });
+
+    // three stacked month boxes (unchanged)
+    const PAGE_W=doc.internal.pageSize.getWidth(), PAGE_H=doc.internal.pageSize.getHeight();
+    const marginX=LEFT, marginTop=180, marginBottom=80, gapY=40;
+    const boxX=marginX, boxW=PAGE_W-marginX*2;
+    const totalH=PAGE_H-marginTop-marginBottom-gapY*2;
+    const boxH=Math.floor(totalH/3);
+
+    const startMonth=(q-1)*3, months=[startMonth,startMonth+1,startMonth+2];
+    months.forEach((m,i)=>{
+      const y=marginTop+i*(boxH+gapY);
+      doc.setDrawColor(0,0,0); doc.setLineWidth(2); doc.rect(boxX,y,boxW,boxH);
+      const name=new Date(year,m).toLocaleDateString('en-US',{month:'long'});
+      doc.setFont('helvetica','bold'); doc.setFontSize(42);
+      doc.textWithLink(name, boxX+14, y+50, { pageNumber: monthlyPageNumbers[m] });
+
+      doc.setDrawColor(80,80,80); doc.setLineWidth(1);
+      const lines=4, leftPad=boxX+14, rightPad=boxX+boxW-14, topPad=y+80, bottomPad=y+boxH-24;
+      const innerH=bottomPad-topPad;
+      for(let k=0;k<lines;k++){
+        const ly=topPad+Math.round((k/(lines-1))*innerH);
+        doc.line(leftPad,ly,rightPad,ly);
+      }
+    });
+  }
+
+  /* ---------- WEEKLY PAGES (planner) ---------- */
+  for(let w=1; w<=weeks.length; w++){
+    const {start,end}=weeks[w-1];
+    doc.addPage();
+
+    doc.setFont('helvetica','bold'); doc.setFontSize(34);
+    const titleLeft=LEFT, titleY=90; let x=titleLeft;
+
+    const weekLabel = `Week ${w}`;
+    doc.textWithLink(weekLabel, x, titleY, { pageNumber: weeklyJournalFirstPage[w] });
+    x += doc.getTextWidth(weekLabel);
+
+    doc.text(' | ', x, titleY); x += doc.getTextWidth(' | ');
+
+    const smName=start.toLocaleDateString('en-US',{month:'long'});
+    doc.textWithLink(smName,x,titleY,{pageNumber:monthlyPageNumbers[start.getMonth()]});
+    x+=doc.getTextWidth(smName);
+
+    const sDay=` ${start.getDate()}`; doc.text(sDay,x,titleY); x+=doc.getTextWidth(sDay);
+    doc.text(' - ',x,titleY); x+=doc.getTextWidth(' - ');
+
+    const emName=end.toLocaleDateString('en-US',{month:'long'});
+    doc.textWithLink(emName,x,titleY,{pageNumber:monthlyPageNumbers[end.getMonth()]});
+    x+=doc.getTextWidth(emName);
+
+    const eDayComma=` ${end.getDate()}, `; doc.text(eDayComma,x,titleY); x+=doc.getTextWidth(eDayComma);
+    doc.textWithLink(`${year}`, x, titleY, { pageNumber: 1 });
+
+    // layout blocks...
+    const PAGE_W=doc.internal.pageSize.getWidth(), PAGE_H=doc.internal.pageSize.getHeight();
+    const marginL=LEFT, marginR=70, marginTop=120, marginBottom=70;
+    const columnGap=28, rightColW=480;
+    const leftX=marginL, leftW=PAGE_W-marginL-marginR-columnGap-rightColW, rightX=leftX+leftW+columnGap;
+    const gapY=12, totalAvailH=PAGE_H-marginTop-marginBottom-gapY*6, boxH=Math.floor(totalAvailH/7);
+    const leftBottom=marginTop+7*boxH+6*gapY;
+
+    doc.setFont('helvetica','bold'); doc.setFontSize(18);
+    for(let i=0;i<7;i++){
+      const d=new Date(start); d.setDate(start.getDate()+i);
+      const y=marginTop+i*(boxH+gapY);
+      doc.setDrawColor(0,0,0); doc.setLineWidth(1.5); doc.rect(leftX,y,leftW,boxH);
+      const label=formatWeekdayMonShortDay(d); doc.text(label,leftX+12,y+28);
+      if(d.getFullYear()===Number(year)){
+        const key=`${d.getMonth()}-${d.getDate()}`; const pageNum=plannerDailyPageNumbers[key];
+        if(pageNum) doc.link(leftX,y,leftW,boxH,{pageNumber:pageNum});
+      }
+    }
+
+    const todoY=marginTop, todoH=leftBottom-todoY;
+    doc.setDrawColor(0,0,0); doc.setLineWidth(1.5); doc.rect(rightX,todoY,rightColW,todoH);
+    doc.setFont('helvetica','bold'); doc.setFontSize(22);
+    const titleInsetX=rightX+14, titleInsetY=todoY+28; doc.text('To-Do',titleInsetX,titleInsetY);
+    doc.setDrawColor(100,100,100); doc.setLineWidth(1);
+    const lineLeft=rightX+18, lineRight=rightX+rightColW-18, firstLineY=titleInsetY+22, lineSpacing=42;
+    const lineCount=Math.floor((todoH-(firstLineY-todoY)-16)/lineSpacing);
+    for(let i=0;i<lineCount;i++){ const ly=firstLineY+i*lineSpacing; doc.line(lineLeft,ly,lineRight,ly); }
+  }
+
+  /* ---------- DAILY PLANNER PAGES ---------- */
+  for(const it of allDates){
+    const { date, month, day, key } = it;
+    doc.addPage();
+
+    const weekday = date.toLocaleDateString('en-US',{weekday:'long'});
+    const monthName = date.toLocaleDateString('en-US',{month:'long'});
+    const weekIndex = weekIndexFromDate(date, firstSunday);
+
+    doc.setFontSize(50); doc.setFont('helvetica','bold');
+    doc.textWithLink(weekday+', ', LEFT, 130, { pageNumber: journalDailyFirstPage[key] });
+    let x = LEFT + doc.getTextWidth(weekday+', ');
+
+    // FIX: month → monthly PLANNER page (as requested)
+    doc.textWithLink(monthName, x, 130, { pageNumber: monthlyPageNumbers[month] }); x += doc.getTextWidth(monthName);
+    const dayStr = ` ${day}, `; doc.text(dayStr, x, 130); x += doc.getTextWidth(dayStr);
+    doc.textWithLink(`${year}`, x, 130, { pageNumber: 1 }); x += doc.getTextWidth(`${year}`);
+    doc.text(' | ', x, 130); x += doc.getTextWidth(' | ');
+    doc.textWithLink(`Week ${weekIndex}`, x, 130, { pageNumber: weeklyPageNumbers[weekIndex] });
+
+    const headerBaselineY=130, headerGap=26, gridTopY=headerBaselineY+headerGap;
+    const rightMargin=40, sidebarWidth=480, columnGap=28;
+
+    const qForDay = getQuarterFromMonth(month);
+
+const { sidebarLeftX } = drawRightSidebar(doc, {
+  topY: gridTopY,
+  rightMargin,
+  sidebarWidth,
+  columnGap,
+  bottomMargin: 55,
+  titleFontSize: 42,
+  boxGap: 36,
+  objectives: {
+    date,
+    dailyLink: journalDailyFirstPage[key],
+    weeklyLink: weeklyJournalFirstPage[weekIndex],
+    monthlyLink: monthlyJournalFirstPage[month],
+    quarterlyLink: quarterlyJournalFirstPage[getQuarterFromMonth(month)],
+    goalsLink: goalsIndexPages[0],                         // <— NEW
+    sectionLinks: {
+      todoList:   sectionFirstPage.todoList,
+      meditation: sectionFirstPage.meditation,
+      mantra:     sectionFirstPage.mantra,
+      wisdom:     sectionFirstPage.wisdom,
+      timeBlock:  sectionFirstPage.timeBlock,
+      training:   sectionFirstPage.training,
+      shutdown:   sectionFirstPage.shutdown
+    }
+  }
+});
+
+
+    drawHourGrid(doc, {
+      headerBaselineY, headerGap, gridRightX: sidebarLeftX - columnGap,
+      labelLeftMargin: LEFT, labelFontSize: 42, firstHour: 5, lastHour: 21, bottomMargin: 55
+    });
+  }
+
+  /* ---------- DAILY JOURNAL PAGES (3/day) ---------- */
+  for(const it of allDates){
+    const { date, key } = it;
+    const weekIndex = weekIndexFromDate(date, firstSunday);
+    const plannerPage = plannerDailyPageNumbers[key];
+
+    const pagePrompts = [
+      [prompts[0], prompts[1]],
+      [prompts[2], prompts[3]],
+      [prompts[4], prompts[5]]
+    ];
+    for(let i=0;i<3;i++){
+      doc.addPage();
+      drawJournalPage(
+        doc,
+        date,
+        weekIndex,
+        pagePrompts[i],
+        plannerPage,
+        monthlyJournalFirstPage[date.getMonth()]
+      );
+    }
+  }
+
+  /* ---------- WEEKLY JOURNAL PAGES (4/week) ---------- */
+  for(let w=1; w<=weeks.length; w++){
+    const { start, end } = weeks[w-1];
+    const plannerWeekPage = weeklyPageNumbers[w];
+
+    const pagePrompts = [
+      [weeklyPrompts[0], weeklyPrompts[1]],
+      [weeklyPrompts[2], weeklyPrompts[3]],
+      [weeklyPrompts[4], weeklyPrompts[5]],
+      [weeklyPrompts[6], weeklyPrompts[7]]
+    ];
+
+    for(let i=0;i<4;i++){
+      doc.addPage();
+      drawWeeklyJournalPage(
+        doc,
+        w,
+        start,
+        end,
+        year,
+        monthlyJournalFirstPage,
+        pagePrompts[i],
+        plannerWeekPage
+      );
+    }
+  }
+
+  /* ---------- QUARTERLY JOURNAL PAGES (5/quarter) ---------- */
+  for(let q=1; q<=4; q++){
+    const pagePrompts = [
+      [quarterlyPrompts[0], quarterlyPrompts[1]],
+      [quarterlyPrompts[2], quarterlyPrompts[3]],
+      [quarterlyPrompts[4], quarterlyPrompts[5]],
+      [quarterlyPrompts[6], quarterlyPrompts[7]],
+      [quarterlyPrompts[8], quarterlyPrompts[9]]
+    ];
+    for(let i=0;i<5;i++){
+      doc.addPage();
+      drawQuarterlyJournalPage(doc, q, year, quarterPageNumbers, pagePrompts[i]);
+    }
+  }
+
+
+  /* ---------- MONTHLY JOURNAL PAGES (3/month) ---------- */
+  for(let month=0; month<12; month++){
+    const pagePrompts = [
+      [monthlyPrompts[0], monthlyPrompts[1]],
+      [monthlyPrompts[2], monthlyPrompts[3]],
+      [monthlyPrompts[4], monthlyPrompts[5]]
+    ];
+    for(let i=0;i<3;i++){
+      doc.addPage();
+      // Header & prompts
+      const monthName = new Date(year, month).toLocaleDateString('en-US',{month:'long'});
+      const q = getQuarterFromMonth(month);
+      doc.setFont('helvetica','bold'); doc.setFontSize(50);
+      doc.textWithLink(`${monthName} `, LEFT, 100, { pageNumber: monthlyPageNumbers[month] });
+      const monthWidth = doc.getTextWidth(`${monthName} `);
+      doc.textWithLink(`${year}`, LEFT + monthWidth, 100, { pageNumber: 1 });
+      const yearWidth = doc.getTextWidth(`${year}`);
+      const commaX = LEFT + monthWidth + yearWidth;
+      doc.text(',', commaX, 100);
+      const commaWidth = doc.getTextWidth(',');
+      doc.textWithLink(` Q${q}`, commaX + commaWidth, 100, { pageNumber: quarterPageNumbers[q] });
+
+      const PAGE_W = doc.internal.pageSize.getWidth();
+      const topY = 160;
+      const usableW = PAGE_W - JOURNAL_LEFT_MARGIN - JOURNAL_RIGHT_MARGIN;
+      const gapY = 28;
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const availH = pageHeight - JOURNAL_BOTTOM_MARGIN - topY;
+      const boxH = Math.floor((availH - gapY) / 2);
+
+      drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY, usableW, boxH, pagePrompts[i][0] || 'Prompt goes here');
+      drawJournalPromptBox(doc, JOURNAL_LEFT_MARGIN, topY + boxH + gapY, usableW, boxH, pagePrompts[i][1] || 'Prompt goes here');
+    }
+  }
+
+  doc.save(`daily_planner_and_journal_${year}.pdf`);
+}
+</script>
+</body>
+</html>
