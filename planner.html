@@ -429,21 +429,22 @@ function drawRightSidebar(doc, {
   bottomMargin = 55,
   titleFontSize = 42,
   boxGap = 36,
-  // contextual links for the Objectives list on daily pages
   objectives = {
     date: null,              // Date object for this page
     dailyLink: null,         // daily journal (first page for that date)
     weeklyLink: null,        // weekly journal (first page for that week)
     monthlyLink: null,       // monthly journal (first page for that month)
     quarterlyLink: null,     // quarterly journal (first page for that quarter)
-    goalsLink: null,           // NEW: goals index first page
-    sectionLinks: {          // NEW: static sections
-      meditation: null,      // Meditation section first page
-      mantra: null,          // Mantra section first page
-      wisdom: null,          // Wisdom section first page
-      timeBlock: null,       // Time Block section first page
-      training: null,        // Training Plan section first page
-      shutdown: null         // Shutdown Checklist section first page
+    goalsLink: null,         // Goals index first page
+    sectionLinks: {          // static sections
+      todoList: null,
+      meditation: null,
+      mantra: null,
+      wisdom: null,
+      timeBlock: null,
+      training: null,
+      wellness: null,        // NEW: Wellness Plan section first page
+      shutdown: null
     }
   }
 } = {}) {
@@ -454,7 +455,6 @@ function drawRightSidebar(doc, {
   const y = topY;
   const totalH = PAGE_HEIGHT - bottomMargin - y;
 
-  // MIT + Objectives (rest of column)
   const mitH     = Math.round(totalH * 0.26);
   const missionH = totalH - mitH - boxGap;
 
@@ -477,45 +477,41 @@ function drawRightSidebar(doc, {
     const tx = b.x + 14;
     const ty = b.y + 52;
     if (b.key === 'objectives' && objectives.sectionLinks?.todoList) {
-    doc.textWithLink(b.title, tx, ty, { pageNumber: objectives.sectionLinks.todoList });
-
-    // (Optional) make the whole title area a larger tap target:
-    const w = doc.getTextWidth(b.title);
-    doc.link(tx - 2, ty - 34, w + 6, 40, { pageNumber: objectives.sectionLinks.todoList });
+      doc.textWithLink(b.title, tx, ty, { pageNumber: objectives.sectionLinks.todoList });
+      const w = doc.getTextWidth(b.title);
+      doc.link(tx - 2, ty - 34, w + 6, 40, { pageNumber: objectives.sectionLinks.todoList });
     } else {
-    doc.text(b.title, tx, ty);
+      doc.text(b.title, tx, ty);
     }
 
-
-    // --- MIT box: add ruled lines ---
+    // --- MIT box: ruled lines ---
     if (b.key === 'mit') {
       doc.setDrawColor(100, 100, 100);
       doc.setLineWidth(1);
       const lineLeft   = b.x + 18;
       const lineRight  = b.x + b.w - 18;
-      const firstLineY = ty + 24;     // start just under the title
+      const firstLineY = ty + 24;
       const lineSpacing = 46;
       const maxY = b.y + b.h - 18;
       for (let ly = firstLineY; ly < maxY; ly += lineSpacing) {
         doc.line(lineLeft, ly, lineRight, ly);
       }
-      return; // continue to next box
+      return;
     }
 
+    // --- Objectives checklist ---
     if (b.key === 'objectives') {
-      // ---------- Checklist ----------
-      // +20% font size and +20% row spacing
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(43);   // was 36
+      doc.setFontSize(43);     // +20%
       const leftPad  = b.x + 18;
-      const rowGap   = 67;   // was 56
+      const rowGap   = 67;     // +20%
       const boxSize  = 30;
       const labelGap = 16;
 
-      // base items (with links to static sections where appropriate)
+      // Base items (no "Prep Tomorrow")
       const rows = [
         { label: 'Meditate',       link: objectives.sectionLinks?.meditation },
-        { label: 'Daily Journal',  link: objectives.dailyLink },          // renamed + linked
+        { label: 'Daily Journal',  link: objectives.dailyLink },
         { label: 'Mantra',         link: objectives.sectionLinks?.mantra },
         { label: 'Wisdom',         link: objectives.sectionLinks?.wisdom },
         { label: 'Time Block',     link: objectives.sectionLinks?.timeBlock },
@@ -523,34 +519,35 @@ function drawRightSidebar(doc, {
         { label: 'Shutdown',       link: objectives.sectionLinks?.shutdown }
       ];
 
-        // Insert Weekly / Monthly right after "Daily Journal".
-        // Then (if applicable) insert Quarterly Journal right after those.
-        // Finally, if Saturday, insert Review Goals after the journal items cluster.
-        const D = objectives.date;
-        const afterDaily = rows.findIndex(r => r.label === 'Daily Journal') + 1;
+      const D = objectives.date;
+      const afterDailyIdx = rows.findIndex(r => r.label === 'Daily Journal') + 1;
 
-        // Build the cluster in order
-        const cluster = [];
-        if (D && D.getDay() === 6 && objectives.weeklyLink) {
-        cluster.push({ label: 'Weekly Journal', link: objectives.weeklyLink });
-        }
-        if (D && isLastDayOfMonth(D) && objectives.monthlyLink) {
-        cluster.push({ label: 'Monthly Journal', link: objectives.monthlyLink });
-        }
-        if (D && isFirstSaturdayAfterQuarterStart(D) && objectives.quarterlyLink) {
-        cluster.push({ label: 'Quarterly Journal', link: objectives.quarterlyLink });
-        }
-        // Add Review Goals if Saturday
-        if (D && D.getDay() === 6 && objectives.goalsLink) {
-        cluster.push({ label: 'Review Goals', link: objectives.goalsLink });
-        }
+      // Insert weekly/monthly/quarterly RIGHT AFTER Daily Journal (keep W, M, Q order)
+      let extras = [];
+      if (D && D.getDay() === 6 && objectives.weeklyLink) {
+        extras.push({ label: 'Weekly Journal', link: objectives.weeklyLink });
+      }
+      if (D && isLastDayOfMonth(D) && objectives.monthlyLink) {
+        extras.push({ label: 'Monthly Journal', link: objectives.monthlyLink });
+      }
+      if (D && isFirstSaturdayAfterQuarterStart(D) && objectives.quarterlyLink) {
+        extras.push({ label: 'Quarterly Journal', link: objectives.quarterlyLink });
+      }
+      if (extras.length) rows.splice(afterDailyIdx, 0, ...extras);
 
-        if (cluster.length) {
-        rows.splice(afterDaily, 0, ...cluster);
+      // On Saturdays, add Wellness Plan (after W/M/Q) then Review Goals
+      if (D && D.getDay() === 6) {
+        let insertAt = afterDailyIdx + extras.length;
+        if (objectives.sectionLinks?.wellness) {
+          rows.splice(insertAt, 0, { label: 'Wellness Plan', link: objectives.sectionLinks.wellness });
+          insertAt += 1;
         }
+        if (objectives.goalsLink) {
+          rows.splice(insertAt, 0, { label: 'Review Goals', link: objectives.goalsLink });
+        }
+      }
 
-
-      // More space under title before first row
+      // spacing under title
       let baseY = ty + 56;
 
       function drawRow(text, linkPageNumber) {
@@ -565,7 +562,7 @@ function drawRightSidebar(doc, {
         const textX = leftPad + boxSize + labelGap;
         doc.text(text, textX, baseY);
 
-        // clickable row (if linked)
+        // clickable row
         if (linkPageNumber) {
           const hitX = leftPad - 4;
           const hitY = boxTop - 6;
@@ -579,7 +576,7 @@ function drawRightSidebar(doc, {
 
       rows.forEach(r => drawRow(r.label, r.link));
 
-      // Ruled area below checklist (no "To-Do" label)
+      // Ruled notes area below checklist
       doc.setDrawColor(100, 100, 100);
       doc.setLineWidth(1);
       const lineLeft   = leftPad + 4;
@@ -600,8 +597,6 @@ function drawRightSidebar(doc, {
 
   return { sidebarLeftX: x, sidebarRightX: x + sidebarWidth };
 }
-
-
 
 
 /* ----------------- journal drawing (daily + weekly + monthly + quarterly) ----------------- */
@@ -759,15 +754,18 @@ currentPage += GOALS_TOTAL * 3;
 
 
 // ---- Static sections (right after Annual overview) ----
+// ---- Static sections (right after Annual overview) ----
 const sectionsSpec = [
-  { key: 'todoList',  title: 'To-Do List',          pages: 20 },
-  { key: 'meditation', title: 'Meditation',         pages: 10 },
-  { key: 'mantra',     title: 'Mantra',             pages: 5  },
-  { key: 'wisdom',     title: 'Wisdom',             pages: 20 },
-  { key: 'timeBlock',  title: 'Time Block',         pages: 5  },
-  { key: 'training',   title: 'Training Plan',      pages: 15 },
-  { key: 'shutdown',   title: 'Shutdown Checklist', pages: 5  }
+  { key: 'todoList',   title: 'To-Do List',        pages: 20 },
+  { key: 'meditation', title: 'Meditation',        pages: 10 },
+  { key: 'mantra',     title: 'Mantra',            pages: 5  },
+  { key: 'wisdom',     title: 'Wisdom',            pages: 20 },
+  { key: 'timeBlock',  title: 'Time Block',        pages: 5  },
+  { key: 'training',   title: 'Training Plan',     pages: 15 },
+  { key: 'wellness',   title: 'Wellness Plan',     pages: 15 },   // NEW
+  { key: 'shutdown',   title: 'Shutdown Checklist',pages: 5  }
 ];
+
 
 
 const sectionFirstPage = {};  // key -> first page in that section
@@ -1160,7 +1158,7 @@ const { sidebarLeftX } = drawRightSidebar(doc, {
     weeklyLink: weeklyJournalFirstPage[weekIndex],
     monthlyLink: monthlyJournalFirstPage[month],
     quarterlyLink: quarterlyJournalFirstPage[getQuarterFromMonth(month)],
-    goalsLink: goalsIndexPages[0],                         // <— NEW
+    goalsLink: goalsIndexPages[0],
     sectionLinks: {
       todoList:   sectionFirstPage.todoList,
       meditation: sectionFirstPage.meditation,
@@ -1168,10 +1166,12 @@ const { sidebarLeftX } = drawRightSidebar(doc, {
       wisdom:     sectionFirstPage.wisdom,
       timeBlock:  sectionFirstPage.timeBlock,
       training:   sectionFirstPage.training,
+      wellness:   sectionFirstPage.wellness,   // ← ADD THIS
       shutdown:   sectionFirstPage.shutdown
     }
   }
 });
+
 
 
     drawHourGrid(doc, {
